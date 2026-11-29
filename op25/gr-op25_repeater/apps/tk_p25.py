@@ -676,7 +676,7 @@ class p25_system(object):
         self.stats['tsbk_count'] += 1
         updated = 0
         if opcode == 0x0:  # grp voice channel grant
-            opts = (header >> 8)    & 0xff
+            opts = (header >> 24)   & 0xff   # header octet 8
             ch1  = (mbt_data >> 64) & 0xffff
             ch2  = (mbt_data >> 48) & 0xffff
             ga   = (mbt_data >> 32) & 0xffff
