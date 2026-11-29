@@ -676,7 +676,7 @@ class p25_system(object):
         self.stats['tsbk_count'] += 1
         updated = 0
         if opcode == 0x0:  # grp voice channel grant
-            opts = (header >> 8)    & 0xff
+            opts = (header >> 24)   & 0xff   # header octet 8
             ch1  = (mbt_data >> 64) & 0xffff
             ch2  = (mbt_data >> 48) & 0xffff
             ga   = (mbt_data >> 32) & 0xffff
@@ -687,7 +687,7 @@ class p25_system(object):
             if self.debug >= 10:
                 sys.stderr.write('%s [%d] mbt(0x00) grp_v_ch_grant: opts: 0x%02x ch_tx: %s ch_rx: %s ga: %d sa: %d\n' %(log_ts.get(), m_rxid, opts, self.channel_id_to_string(ch1), self.channel_id_to_string(ch2), ga, src))
         elif opcode == 0x02: # grp regroup voice channel grant
-            mfrid  = (mbt_data >> 168) & 0xff
+            mfrid  = (header >> 72) & 0xff     # header octet 2
             if mfrid == 0x90:    # MOT_GRG_CN_GRANT_EXP
                 ch1  = (mbt_data >> 80) & 0xffff
                 ch2  = (mbt_data >> 64) & 0xffff
@@ -697,11 +697,11 @@ class p25_system(object):
                 if f:
                     updated += 1
                 if self.debug >= 10:
-                    sys.stderr.write('%s [%d] mbt(0x02) mfid90_grg_cn_grant_exp: ch1: %s ch2: %s sg: %d\n' % (log_ts.get(), m_rxid, self.channel_id_to_string(ch1), self.channel_id_to_string(ch2), ga))
+                    sys.stderr.write('%s [%d] mbt(0x02) mfid90_grg_cn_grant_exp: ch1: %s ch2: %s sg: %d\n' % (log_ts.get(), m_rxid, self.channel_id_to_string(ch1), self.channel_id_to_string(ch2), sg))
         elif opcode == 0x28:  # grp_aff_rsp
             ta    = src
-            mfrid = (header >> 56) & 0xff
-            wacn  = ((header << 4) & 0xffff0) + ((mbt_data >> 188) & 0xf) 
+            mfrid = (header >> 72) & 0xff     # header octet 2
+            wacn  = (((header >> 16) & 0xffff) << 4) + ((mbt_data >> 188) & 0xf) 
             syid  = (mbt_data >> 176) & 0xfff
             gid   = (mbt_data >> 160) & 0xffff
             aga   = (mbt_data >> 144) & 0xffff
@@ -713,8 +713,8 @@ class p25_system(object):
             if gav == 0:
                 self.affiliate_sgid(wacn, syid, gid, ga, aga, ta, self.last_tsbk)
         elif opcode == 0x2c:  # u_reg_rsp
-            mfrid = (header >> 56) & 0xff
-            wacn  = ((header << 4) & 0xffff0) + ((mbt_data >> 92) & 0xf) 
+            mfrid = (header >> 72) & 0xff     # header octet 2
+            wacn  = (((header >> 16) & 0xffff) << 4) + ((mbt_data >> 92) & 0xf) 
             syid  = (mbt_data >> 80) & 0xfff
             sid   = (mbt_data >> 56) & 0xffffff
             rv    = (mbt_data >> 48) & 0x3
