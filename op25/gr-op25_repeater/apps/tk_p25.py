@@ -700,8 +700,8 @@ class p25_system(object):
                     sys.stderr.write('%s [%d] mbt(0x02) mfid90_grg_cn_grant_exp: ch1: %s ch2: %s sg: %d\n' % (log_ts.get(), m_rxid, self.channel_id_to_string(ch1), self.channel_id_to_string(ch2), sg))
         elif opcode == 0x28:  # grp_aff_rsp
             ta    = src
-            mfrid = (header >> 56) & 0xff
-            wacn  = ((header << 4) & 0xffff0) + ((mbt_data >> 188) & 0xf) 
+            mfrid = (header >> 72) & 0xff     # header octet 2
+            wacn  = (((header >> 16) & 0xffff) << 4) + ((mbt_data >> 188) & 0xf) 
             syid  = (mbt_data >> 176) & 0xfff
             gid   = (mbt_data >> 160) & 0xffff
             aga   = (mbt_data >> 144) & 0xffff
@@ -713,8 +713,8 @@ class p25_system(object):
             if gav == 0:
                 self.affiliate_sgid(wacn, syid, gid, ga, aga, ta, self.last_tsbk)
         elif opcode == 0x2c:  # u_reg_rsp
-            mfrid = (header >> 56) & 0xff
-            wacn  = ((header << 4) & 0xffff0) + ((mbt_data >> 92) & 0xf) 
+            mfrid = (header >> 72) & 0xff     # header octet 2
+            wacn  = (((header >> 16) & 0xffff) << 4) + ((mbt_data >> 92) & 0xf) 
             syid  = (mbt_data >> 80) & 0xfff
             sid   = (mbt_data >> 56) & 0xffffff
             rv    = (mbt_data >> 48) & 0x3
