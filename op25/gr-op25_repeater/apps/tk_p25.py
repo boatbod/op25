@@ -1288,7 +1288,7 @@ class p25_system(object):
             if self.debug >= 10:
                 sys.stderr.write('%s [%d] tdma(0x01) grp_v_ch_usr: opts: 0x%02x ga: %d sa: %d\n' % (log_ts.get(), m_rxid, opts, ga, sa))
             updated += self.update_talkgroup_srcaddr(curr_time, ga, sa, svcopts=opts)
-        elif op == 0x05 and mfid == 0x90: # Group Voice Channel Grant Update Multiple - Implicit
+        elif op == 0x05: # Group Voice Channel Grant Update Multiple - Implicit
             opt1 = get_ordinals(msg[1:2])
             ch1  = get_ordinals(msg[2:4])
             ga1  = get_ordinals(msg[4:6])
