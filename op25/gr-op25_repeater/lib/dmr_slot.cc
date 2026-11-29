@@ -417,7 +417,7 @@ dmr_slot::decode_pdp_header(uint8_t* dhdr) {
 		uint8_t  pdp_gf   = dhdr[0] & 0x1;
 		uint8_t  pdp_dpf  = extract(dhdr, 4, 8);
 		uint8_t  pdp_sap  = extract(dhdr, 8, 12);
-		uint8_t  pdp_poc  = extract(dhdr, 12, 16);
+		uint8_t  pdp_poc  = (dhdr[3] << 4) | extract(dhdr, 12, 16); // 5 bits, MSB in octet 0 (TS 102 361-1 Table 9.10, 9.15)
 		uint8_t  pdp_bf   = extract(dhdr, 65, 72);
 
 		// Convert bits to bytes and save all except CRC for later
@@ -498,11 +498,14 @@ dmr_slot::decode_pdp_12data(uint8_t* pdp) {
 		d_pdp_state = DATA_VALID;
 
 		if (d_debug >= 10) {
-			int d_len = d_pdp.size() - (d_pdp_poc + 4);
-			char szData[(d_len * 3) + 1];
-			for (int i = 0; i < d_len; i++)
-				sprintf((szData + (i *3)), "%02x ", d_pdp[i]);
-			fprintf(stderr, "%s Slot(%d), CC(%x), PDP RATE 1/2 DATA DEST(%u), SOURCE(%u) : %s\n", logts.get(d_msgq_id), d_chan, get_slot_cc(), get_dhdr_dst(), get_dhdr_src(), szData);
+			int d_len = (int)d_pdp.size() - (d_pdp_poc + 4); // user data excludes pad and CRC-32
+			std::string szData;
+			for (int i = 0; i < d_len; i++) {
+				char hex[4];
+				snprintf(hex, sizeof(hex), "%02x ", d_pdp[i]);
+				szData += hex;
+			}
+			fprintf(stderr, "%s Slot(%d), CC(%x), PDP RATE 1/2 DATA DEST(%u), SOURCE(%u) : %s\n", logts.get(d_msgq_id), d_chan, get_slot_cc(), get_dhdr_dst(), get_dhdr_src(), szData.c_str());
 		}
 	}
 
@@ -539,11 +542,14 @@ dmr_slot::decode_pdp_34data(uint8_t* pdp) {
 		d_pdp_state = DATA_VALID;
 
 		if (d_debug >= 10) {
-			int d_len = d_pdp.size() - (d_pdp_poc + 4);
-			char szData[(d_len * 3) + 1];
-			for (int i = 0; i < d_len; i++)
-				sprintf((szData + (i *3)), "%02x ", d_pdp[i]);
-			fprintf(stderr, "%s Slot(%d), CC(%x), PDP RATE 3/4 DATA DEST(%u), SOURCE(%u) : %s\n", logts.get(d_msgq_id), d_chan, get_slot_cc(), get_dhdr_dst(), get_dhdr_src(), szData);
+			int d_len = (int)d_pdp.size() - (d_pdp_poc + 4); // user data excludes pad and CRC-32
+			std::string szData;
+			for (int i = 0; i < d_len; i++) {
+				char hex[4];
+				snprintf(hex, sizeof(hex), "%02x ", d_pdp[i]);
+				szData += hex;
+			}
+			fprintf(stderr, "%s Slot(%d), CC(%x), PDP RATE 3/4 DATA DEST(%u), SOURCE(%u) : %s\n", logts.get(d_msgq_id), d_chan, get_slot_cc(), get_dhdr_dst(), get_dhdr_src(), szData.c_str());
 		}
 	}
 
