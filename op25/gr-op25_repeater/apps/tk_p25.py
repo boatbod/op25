@@ -687,7 +687,7 @@ class p25_system(object):
             if self.debug >= 10:
                 sys.stderr.write('%s [%d] mbt(0x00) grp_v_ch_grant: opts: 0x%02x ch_tx: %s ch_rx: %s ga: %d sa: %d\n' %(log_ts.get(), m_rxid, opts, self.channel_id_to_string(ch1), self.channel_id_to_string(ch2), ga, src))
         elif opcode == 0x02: # grp regroup voice channel grant
-            mfrid  = (mbt_data >> 168) & 0xff
+            mfrid  = (header >> 72) & 0xff     # header octet 2
             if mfrid == 0x90:    # MOT_GRG_CN_GRANT_EXP
                 ch1  = (mbt_data >> 80) & 0xffff
                 ch2  = (mbt_data >> 64) & 0xffff
@@ -697,7 +697,7 @@ class p25_system(object):
                 if f:
                     updated += 1
                 if self.debug >= 10:
-                    sys.stderr.write('%s [%d] mbt(0x02) mfid90_grg_cn_grant_exp: ch1: %s ch2: %s sg: %d\n' % (log_ts.get(), m_rxid, self.channel_id_to_string(ch1), self.channel_id_to_string(ch2), ga))
+                    sys.stderr.write('%s [%d] mbt(0x02) mfid90_grg_cn_grant_exp: ch1: %s ch2: %s sg: %d\n' % (log_ts.get(), m_rxid, self.channel_id_to_string(ch1), self.channel_id_to_string(ch2), sg))
         elif opcode == 0x28:  # grp_aff_rsp
             ta    = src
             mfrid = (header >> 56) & 0xff
