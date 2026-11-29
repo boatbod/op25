@@ -834,7 +834,7 @@ class p25_system(object):
                 f1 = self.channel_id_to_frequency(ch1)
                 f2 = self.channel_id_to_frequency(ch2)
                 self.update_voice_frequency(f1, tgid=ga1, tdma_slot=self.get_tdma_slot(ch1))
-                if f1 != f2:
+                if ga2 != 0 and (ch2, ga2) != (ch1, ga1):  # both pairs may be on one TDMA carrier (AABC-D 4.2.2)
                     self.update_voice_frequency(f2, tgid=ga2, tdma_slot=self.get_tdma_slot(ch2))
                 if f1:
                     updated += 1
@@ -852,7 +852,7 @@ class p25_system(object):
                 f1 = self.channel_id_to_frequency(ch1)
                 f2 = self.channel_id_to_frequency(ch2)
                 self.update_voice_frequency(f1, tgid=sg1, tdma_slot=self.get_tdma_slot(ch1))
-                if f1 != f2:
+                if sg2 != 0 and (ch2, sg2) != (ch1, sg1):  # both pairs may be on one TDMA carrier
                     self.update_voice_frequency(f2, tgid=sg2, tdma_slot=self.get_tdma_slot(ch2))
                 if f1:
                     updated += 1
