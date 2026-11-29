@@ -982,7 +982,7 @@ class p25_system(object):
             mfrid  = (tsbk >> 80) & 0xff
             if mfrid == 0x00: # deny_rsp
                 aiv = (tsbk >> 79) & 0x1
-                srv_type = (tsbk >> 78) & 0x3f
+                srv_type = (tsbk >> 72) & 0x3f
                 reason = (tsbk >> 64) & 0xff
                 tgt = (tsbk >> 16) & 0xffffff
                 
@@ -991,8 +991,8 @@ class p25_system(object):
                         sys.stderr.write('%s [%d] tsbk(0x27) deny_rsp: aiv: %d srv_type: 0x%x reason: %d tgt: %d invalid additional info\n' % (log_ts.get(), m_rxid, aiv, srv_type, reason, tgt))
                 else:
                     so = (tsbk >> 56) & 0xff
-                    ga = (tsbk >> 40) & 0xffff    #unsure which to choose
-                    sa = (tsbk >> 40) & 0xffffff  #unsure which to choose
+                    ga = (tsbk >> 40) & 0xffff    # group service: octets 5-6 (AABC-D 6.2.5)
+                    sa = (tsbk >> 40) & 0xffffff  # individual service: octets 4-6
                     if self.debug >= 10:
                         sys.stderr.write('%s [%d] tsbk(0x27) deny_rsp: aiv: %d srv_type: 0x%x reason: %d so: %d ga %d sa %d tgt: %d\n' % (log_ts.get(), m_rxid, aiv, srv_type, reason, so, ga, sa, tgt))
         elif opcode == 0x28:   # grp_aff_rsp
