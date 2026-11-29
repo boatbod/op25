@@ -676,7 +676,7 @@ class p25_system(object):
         self.stats['tsbk_count'] += 1
         updated = 0
         if opcode == 0x0:  # grp voice channel grant
-            opts = (header >> 8)    & 0xff
+            opts = (header >> 24)   & 0xff   # header octet 8
             ch1  = (mbt_data >> 64) & 0xffff
             ch2  = (mbt_data >> 48) & 0xffff
             ga   = (mbt_data >> 32) & 0xffff
@@ -687,7 +687,7 @@ class p25_system(object):
             if self.debug >= 10:
                 sys.stderr.write('%s [%d] mbt(0x00) grp_v_ch_grant: opts: 0x%02x ch_tx: %s ch_rx: %s ga: %d sa: %d\n' %(log_ts.get(), m_rxid, opts, self.channel_id_to_string(ch1), self.channel_id_to_string(ch2), ga, src))
         elif opcode == 0x02: # grp regroup voice channel grant
-            mfrid  = (mbt_data >> 168) & 0xff
+            mfrid  = (header >> 72) & 0xff     # header octet 2
             if mfrid == 0x90:    # MOT_GRG_CN_GRANT_EXP
                 ch1  = (mbt_data >> 80) & 0xffff
                 ch2  = (mbt_data >> 64) & 0xffff
@@ -697,11 +697,11 @@ class p25_system(object):
                 if f:
                     updated += 1
                 if self.debug >= 10:
-                    sys.stderr.write('%s [%d] mbt(0x02) mfid90_grg_cn_grant_exp: ch1: %s ch2: %s sg: %d\n' % (log_ts.get(), m_rxid, self.channel_id_to_string(ch1), self.channel_id_to_string(ch2), ga))
+                    sys.stderr.write('%s [%d] mbt(0x02) mfid90_grg_cn_grant_exp: ch1: %s ch2: %s sg: %d\n' % (log_ts.get(), m_rxid, self.channel_id_to_string(ch1), self.channel_id_to_string(ch2), sg))
         elif opcode == 0x28:  # grp_aff_rsp
             ta    = src
-            mfrid = (header >> 56) & 0xff
-            wacn  = ((header << 4) & 0xffff0) + ((mbt_data >> 188) & 0xf) 
+            mfrid = (header >> 72) & 0xff     # header octet 2
+            wacn  = (((header >> 16) & 0xffff) << 4) + ((mbt_data >> 188) & 0xf) 
             syid  = (mbt_data >> 176) & 0xfff
             gid   = (mbt_data >> 160) & 0xffff
             aga   = (mbt_data >> 144) & 0xffff
@@ -713,8 +713,8 @@ class p25_system(object):
             if gav == 0:
                 self.affiliate_sgid(wacn, syid, gid, ga, aga, ta, self.last_tsbk)
         elif opcode == 0x2c:  # u_reg_rsp
-            mfrid = (header >> 56) & 0xff
-            wacn  = ((header << 4) & 0xffff0) + ((mbt_data >> 92) & 0xf) 
+            mfrid = (header >> 72) & 0xff     # header octet 2
+            wacn  = (((header >> 16) & 0xffff) << 4) + ((mbt_data >> 92) & 0xf) 
             syid  = (mbt_data >> 80) & 0xfff
             sid   = (mbt_data >> 56) & 0xffffff
             rv    = (mbt_data >> 48) & 0x3
@@ -834,7 +834,7 @@ class p25_system(object):
                 f1 = self.channel_id_to_frequency(ch1)
                 f2 = self.channel_id_to_frequency(ch2)
                 self.update_voice_frequency(f1, tgid=ga1, tdma_slot=self.get_tdma_slot(ch1))
-                if f1 != f2:
+                if ga2 != 0 and (ch2, ga2) != (ch1, ga1):  # both pairs may be on one TDMA carrier (AABC-D 4.2.2)
                     self.update_voice_frequency(f2, tgid=ga2, tdma_slot=self.get_tdma_slot(ch2))
                 if f1:
                     updated += 1
@@ -852,7 +852,7 @@ class p25_system(object):
                 f1 = self.channel_id_to_frequency(ch1)
                 f2 = self.channel_id_to_frequency(ch2)
                 self.update_voice_frequency(f1, tgid=sg1, tdma_slot=self.get_tdma_slot(ch1))
-                if f1 != f2:
+                if sg2 != 0 and (ch2, sg2) != (ch1, sg1):  # both pairs may be on one TDMA carrier
                     self.update_voice_frequency(f2, tgid=sg2, tdma_slot=self.get_tdma_slot(ch2))
                 if f1:
                     updated += 1
@@ -982,7 +982,7 @@ class p25_system(object):
             mfrid  = (tsbk >> 80) & 0xff
             if mfrid == 0x00: # deny_rsp
                 aiv = (tsbk >> 79) & 0x1
-                srv_type = (tsbk >> 78) & 0x3f
+                srv_type = (tsbk >> 72) & 0x3f
                 reason = (tsbk >> 64) & 0xff
                 tgt = (tsbk >> 16) & 0xffffff
                 
@@ -991,8 +991,8 @@ class p25_system(object):
                         sys.stderr.write('%s [%d] tsbk(0x27) deny_rsp: aiv: %d srv_type: 0x%x reason: %d tgt: %d invalid additional info\n' % (log_ts.get(), m_rxid, aiv, srv_type, reason, tgt))
                 else:
                     so = (tsbk >> 56) & 0xff
-                    ga = (tsbk >> 40) & 0xffff    #unsure which to choose
-                    sa = (tsbk >> 40) & 0xffffff  #unsure which to choose
+                    ga = (tsbk >> 40) & 0xffff    # group service: octets 5-6 (AABC-D 6.2.5)
+                    sa = (tsbk >> 40) & 0xffffff  # individual service: octets 4-6
                     if self.debug >= 10:
                         sys.stderr.write('%s [%d] tsbk(0x27) deny_rsp: aiv: %d srv_type: 0x%x reason: %d so: %d ga %d sa %d tgt: %d\n' % (log_ts.get(), m_rxid, aiv, srv_type, reason, so, ga, sa, tgt))
         elif opcode == 0x28:   # grp_aff_rsp
@@ -1288,7 +1288,7 @@ class p25_system(object):
             if self.debug >= 10:
                 sys.stderr.write('%s [%d] tdma(0x01) grp_v_ch_usr: opts: 0x%02x ga: %d sa: %d\n' % (log_ts.get(), m_rxid, opts, ga, sa))
             updated += self.update_talkgroup_srcaddr(curr_time, ga, sa, svcopts=opts)
-        elif op == 0x05 and mfid == 0x90: # Group Voice Channel Grant Update Multiple - Implicit
+        elif op == 0x05: # Group Voice Channel Grant Update Multiple - Implicit
             opt1 = get_ordinals(msg[1:2])
             ch1  = get_ordinals(msg[2:4])
             ga1  = get_ordinals(msg[4:6])
