@@ -172,23 +172,29 @@ int p25p2_tdma::process_mac_pdu(const uint8_t byte_buf[], const unsigned int len
 {
     unsigned int offset = (byte_buf[0] >> 2) & 0x7;
     unsigned int opcode = (byte_buf[0] >> 5) & 0x7;
+    // TIA-102.BBAD-A 4.3: P=1 means the MAC PDU contents are protected (encrypted), and
+    // receivers that don't support the protection method shall discard them. The header
+    // is clear, so the offset and burst type (e.g. MAC_END_PTT call release) still apply.
+    bool prot = byte_buf[0] & 0x1;
 
     if (d_debug >= 10) {
         char strbuf[69];
         for (unsigned int i = 0; (i < len) && (i < 23); i++) {
             sprintf(strbuf+(3 * i), "%02x ", byte_buf[i]);
         }
-        fprintf(stderr, "%s process_mac_pdu: opcode %d offset %d len %d pdu %s\n", logts.get(d_msgq_id), opcode, offset, len, strbuf);
+        fprintf(stderr, "%s process_mac_pdu: opcode %d offset %d prot %d len %d pdu %s\n", logts.get(d_msgq_id), opcode, offset, prot, len, strbuf);
     }
 
     switch (opcode)
     {
         case 0: // MAC_SIGNAL
-            handle_mac_signal(byte_buf, len, rs_errs);
+            if (!prot)
+                handle_mac_signal(byte_buf, len, rs_errs);
             break;
 
         case 1: // MAC_PTT
-            handle_mac_ptt(byte_buf, len, rs_errs);
+            if (!prot)
+                handle_mac_ptt(byte_buf, len, rs_errs);
             // capture the offset field
             // PT.1 has offset=1, PT.0 has offset=0
             // add offset + 1 to the current TDMA slot to get the first 4V position
@@ -197,22 +203,26 @@ int p25p2_tdma::process_mac_pdu(const uint8_t byte_buf[], const unsigned int len
             break;
 
         case 2: // MAC_END_PTT
-            handle_mac_end_ptt(byte_buf, len, rs_errs);
+            if (!prot)
+                handle_mac_end_ptt(byte_buf, len, rs_errs);
             break;
 
         case 3: // MAC_IDLE
-            handle_mac_idle(byte_buf, len, rs_errs);
+            if (!prot)
+                handle_mac_idle(byte_buf, len, rs_errs);
             break;
 
         case 4: // MAC_ACTIVE
-            handle_mac_active(byte_buf, len, rs_errs);
+            if (!prot)
+                handle_mac_active(byte_buf, len, rs_errs);
             // also capture the offset field here
             // it can be captured directly as for non-PTT PDUs it simply stores the offset to the first 4V
             d_tdma_slot_first_4v = (offset > 4) ? 0 : offset;
             break;
 
         case 6: // MAC_HANGTIME
-            handle_mac_hangtime(byte_buf, len, rs_errs);
+            if (!prot)
+                handle_mac_hangtime(byte_buf, len, rs_errs);
             break;
     }
     // maps sacch opcodes into phase I duid values 
