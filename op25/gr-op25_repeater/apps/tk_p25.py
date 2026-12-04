@@ -2644,9 +2644,9 @@ class p25_receiver(object):
         self.mot_talker_alias.rx_block(sn, bn, bit_count, payload)
 
     def add_skiplist(self, tgid, end_time=None):
-        if not tgid or (tgid <= 0) or (tgid > 65534):
+        if not tgid or (tgid <= 0) or (tgid > 65535):
             if self.debug > 1:
-                sys.stderr.write("%s [%d] skiplist tgid(%d) out of range (1-65534)\n" % (log_ts.get(), self.msgq_id, tgid))
+                sys.stderr.write("%s [%d] skiplist tgid(%d) out of range (1-65535)\n" % (log_ts.get(), self.msgq_id, tgid))
             return
         if tgid in self.skiplist:
             return
@@ -2660,9 +2660,9 @@ class p25_receiver(object):
             self.hold_until = time.time()
 
     def add_blacklist(self, tgid, end_time=None):
-        if not tgid or (tgid <= 0) or (tgid > 65534):
+        if not tgid or (tgid <= 0) or (tgid > 65535):
             if self.debug > 1:
-                sys.stderr.write("%s [%d] blacklist tgid(%d) out of range (1-65534)\n" % (log_ts.get(), self.msgq_id, tgid))
+                sys.stderr.write("%s [%d] blacklist tgid(%d) out of range (1-65535)\n" % (log_ts.get(), self.msgq_id, tgid))
             return
         if tgid in self.blacklist:
             return
@@ -2682,9 +2682,9 @@ class p25_receiver(object):
             self.hold_mode = False
 
     def add_whitelist(self, tgid):
-        if not tgid or (tgid <= 0) or (tgid > 65534):
+        if not tgid or (tgid <= 0) or (tgid > 65535):
             if self.debug > 1:
-                sys.stderr.write("%s [%d] whitelist tgid(%d) out of range (1-65534)\n" % (log_ts.get(), self.msgq_id, tgid))
+                sys.stderr.write("%s [%d] whitelist tgid(%d) out of range (1-65535)\n" % (log_ts.get(), self.msgq_id, tgid))
             return
         if self.blacklist and tgid in self.blacklist:
             self.blacklist.pop(tgid)
@@ -2739,7 +2739,7 @@ class p25_receiver(object):
                     continue
                 if active_tgid in self.blacklist and (not self.whitelist or active_tgid not in self.whitelist):
                     continue
-                if self.whitelist and active_tgid not in self.whitelist:
+                if self.whitelist and active_tgid not in self.whitelist and active_tgid != 0xffff: # ALL group (AABC-D 2.3.16)
                     continue
                 if (self.crypt_behavior > 1) and ((self.talkgroups[active_tgid]['svcopts'] & 0x40) == 0x40):
                     continue
