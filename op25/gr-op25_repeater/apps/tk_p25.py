@@ -1880,11 +1880,13 @@ class p25_system(object):
             if sg not in self.patches:
                 self.patches[sg] = {}
                 self.patches[sg]['ga'] = set()
+                self.patches[sg]['ga_ts'] = {}
                 self.patches[sg]['ts'] = time.time()
 
             for ga in ga_list:
                 if (ga != sg):
                     self.patches[sg]['ts'] = time.time() # update timestamp
+                    self.patches[sg]['ga_ts'][ga] = self.patches[sg]['ts'] # and this member's
                     if ga not in self.patches[sg]['ga']:
                         self.patches[sg]['ga'].add(ga)
                         if self.debug >= 5:
@@ -1901,6 +1903,7 @@ class p25_system(object):
             for ga in ga_list:
                 if ga in self.patches[sg]['ga']:
                     self.patches[sg]['ga'].discard(ga)
+                    self.patches[sg]['ga_ts'].pop(ga, None)
                     if self.debug >= 5:
                         sys.stderr.write("%s [%s] del_patch: tgid(%d) is unpatched from sg(%d)\n" % (log_ts.get(), self.sysname, ga, sg))
 
@@ -1914,7 +1917,15 @@ class p25_system(object):
         with self.patches_mutex:
             time_now = time.time()
             for sg in list(self.patches):
-                if time_now > (self.patches[sg]['ts'] + PATCH_EXPIRY_TIME):
+                # members are re-announced while patched: drop one that stopped being announced (e.g. moved
+                # to another supergroup) without waiting for the whole patch to expire
+                for ga in [ga for ga, ts in self.patches[sg]['ga_ts'].items() if time_now > (ts + PATCH_EXPIRY_TIME)]:
+                    self.patches[sg]['ga'].discard(ga)
+                    del self.patches[sg]['ga_ts'][ga]
+                    updated += 1
+                    if self.debug >= 5:
+                        sys.stderr.write("%s [%s] expire_patches: tgid(%d) no longer patched to sg(%d)\n" % (log_ts.get(), self.sysname, ga, sg))
+                if (time_now > (self.patches[sg]['ts'] + PATCH_EXPIRY_TIME)) or (len(self.patches[sg]['ga']) == 0):
                     updated += 1
                     del self.patches[sg]
                     if self.debug >= 5:
