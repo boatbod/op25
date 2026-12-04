@@ -1887,6 +1887,14 @@ class p25_system(object):
                 if (ga != sg):
                     self.patches[sg]['ts'] = time.time() # update timestamp
                     self.patches[sg]['ga_ts'][ga] = self.patches[sg]['ts'] # and this member's
+                    for old_sg in [k for k in self.patches if k != sg and ga in self.patches[k]['ga']]:
+                        # a group is in only one regroup at a time (TIA-102.AABH 2.2.2.4)
+                        self.patches[old_sg]['ga'].discard(ga)
+                        self.patches[old_sg]['ga_ts'].pop(ga, None)
+                        if self.debug >= 5:
+                            sys.stderr.write("%s [%s] add_patch: tgid(%d) moved from sg(%d) to sg(%d)\n" % (log_ts.get(), self.sysname, ga, old_sg, sg))
+                        if len(self.patches[old_sg]['ga']) == 0:
+                            del self.patches[old_sg]
                     if ga not in self.patches[sg]['ga']:
                         self.patches[sg]['ga'].add(ga)
                         if self.debug >= 5:
