@@ -67,7 +67,7 @@ class dmr_receiver:
         self.chans = chans
         self.chan_list = list(self.chans.keys())
         self.current_chan = 0
-        self.rest_lcn = 0
+        self.rest_lsn = 0
         self.active_tgids = {}
         self.tune_time = 0
 
@@ -214,7 +214,7 @@ class dmr_receiver:
         else:             # Unknown Message
             return
 
-        # If this is Capacity Plus, try to keep the first receiver tuned to a control channel
+        # If this is Connect Plus, try to keep the first receiver tuned to a control channel
         if (self.current_type == 1) and (self.msgq_id == 0) and (self.current_state > self.states.CC):
             if self.debug >= 1:
                 sys.stderr.write("%s [%d] Looking for control channel\n" % (log_ts.get(), self.msgq_id))
@@ -267,15 +267,15 @@ class dmr_receiver:
             if self.debug >= 9:
                 sys.stderr.write("%s [%d] CONNECT PLUS CONTROL CHANNEL: state(%d), netId(%d), siteId(%d)\n" % (log_ts.get(), self.msgq_id, self.current_state, netId, siteId))
         elif slco == 15: # Capacity Plus Channel
-            lcn = d1
+            lsn = d1 & 0x1f  # rest channel LSN: SLC bits 15-19, 5 bits like the rest field of CSBK 59
             if self.current_type < 0:
                 self.current_type = 0
                 self.fa_ctrl({'tuner': 0, 'cmd': 'set_slotid', 'slotid': 3})
                 if self.debug >= 2:
-                    sys.stderr.write("%s [%d] System type is TRBO Connect Plus\n" % (log_ts.get(), self.msgq_id))
-            self.rest_lcn = d1
+                    sys.stderr.write("%s [%d] System type is TRBO Capacity Plus\n" % (log_ts.get(), self.msgq_id))
+            self.rest_lsn = lsn
             if self.debug >= 9:
-                sys.stderr.write("%s [%d] CAPACITY PLUS REST CHANNEL: lcn(%d)\n" % (log_ts.get(), self.msgq_id, lcn))
+                sys.stderr.write("%s [%d] CAPACITY PLUS REST CHANNEL: lsn(%d)\n" % (log_ts.get(), self.msgq_id, lsn))
         else:
             if self.debug >= 9:
                 sys.stderr.write("%s [%d] UNKNOWN CACH SLCO(%d)\n" % (log_ts.get(), self.msgq_id, slco))
