@@ -296,9 +296,9 @@ dmr_cai::decode_shortLC()
 		}
 
 		case 0xf: { // Capacity Plus
-			uint8_t lcn = d1 & 0xf;
+			uint8_t lsn = d1 & 0x1f;	// rest channel LSN: SLC bits 15-19
 			if (d_debug >= 10)
-				fprintf(stderr, "%s SLCO=0x%x, CAPACITY PLUS REST CHANNEL LCN(%x)\n", logts.get(d_msgq_id), slco, lcn);
+				fprintf(stderr, "%s SLCO=0x%x, CAPACITY PLUS REST CHANNEL LSN(%d)\n", logts.get(d_msgq_id), slco, lsn);
 			break;
 		}
 
