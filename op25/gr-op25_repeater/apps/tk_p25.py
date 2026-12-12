@@ -414,6 +414,8 @@ class p25_system(object):
         self.sysname = config['sysname']
         self.callsign = ""
         self.nac = int(ast.literal_eval(from_dict(config, "nac", "0")))
+        if self.nac in (0xf7e, 0xf7f):  # "any NAC" (as in p25_framer): learn the real one from the control channel
+            self.nac = 0
         self.last_expiry_check = 0.0
         self.stats = {}
         self.stats['tsbk_count'] = 0
