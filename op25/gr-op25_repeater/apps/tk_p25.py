@@ -1879,26 +1879,22 @@ class p25_system(object):
         with self.patches_mutex:
             if sg not in self.patches:
                 self.patches[sg] = {}
-                self.patches[sg]['ga'] = set()
-                self.patches[sg]['ga_ts'] = {}
+                self.patches[sg]['ga'] = {}    # member ga -> time last announced
                 self.patches[sg]['ts'] = time.time()
 
             for ga in ga_list:
                 if (ga != sg):
                     self.patches[sg]['ts'] = time.time() # update timestamp
-                    self.patches[sg]['ga_ts'][ga] = self.patches[sg]['ts'] # and this member's
                     for old_sg in [k for k in self.patches if k != sg and ga in self.patches[k]['ga']]:
                         # a group is in only one regroup at a time (TIA-102.AABH 2.2.2.4)
-                        self.patches[old_sg]['ga'].discard(ga)
-                        self.patches[old_sg]['ga_ts'].pop(ga, None)
+                        del self.patches[old_sg]['ga'][ga]
                         if self.debug >= 5:
                             sys.stderr.write("%s [%s] add_patch: tgid(%d) moved from sg(%d) to sg(%d)\n" % (log_ts.get(), self.sysname, ga, old_sg, sg))
                         if len(self.patches[old_sg]['ga']) == 0:
                             del self.patches[old_sg]
-                    if ga not in self.patches[sg]['ga']:
-                        self.patches[sg]['ga'].add(ga)
-                        if self.debug >= 5:
-                            sys.stderr.write("%s [%s] add_patch: tgid(%d) is patched to sg(%d)\n" % (log_ts.get(), self.sysname, ga, sg))
+                    if ga not in self.patches[sg]['ga'] and self.debug >= 5:
+                        sys.stderr.write("%s [%s] add_patch: tgid(%d) is patched to sg(%d)\n" % (log_ts.get(), self.sysname, ga, sg))
+                    self.patches[sg]['ga'][ga] = self.patches[sg]['ts'] # and this member's
 
             if len(self.patches[sg]['ga']) == 0:
                 del self.patches[sg]
@@ -1910,8 +1906,7 @@ class p25_system(object):
         with self.patches_mutex:
             for ga in ga_list:
                 if ga in self.patches[sg]['ga']:
-                    self.patches[sg]['ga'].discard(ga)
-                    self.patches[sg]['ga_ts'].pop(ga, None)
+                    del self.patches[sg]['ga'][ga]
                     if self.debug >= 5:
                         sys.stderr.write("%s [%s] del_patch: tgid(%d) is unpatched from sg(%d)\n" % (log_ts.get(), self.sysname, ga, sg))
 
@@ -1927,9 +1922,8 @@ class p25_system(object):
             for sg in list(self.patches):
                 # members are re-announced while patched: drop one that stopped being announced (e.g. moved
                 # to another supergroup) without waiting for the whole patch to expire
-                for ga in [ga for ga, ts in self.patches[sg]['ga_ts'].items() if time_now > (ts + PATCH_EXPIRY_TIME)]:
-                    self.patches[sg]['ga'].discard(ga)
-                    del self.patches[sg]['ga_ts'][ga]
+                for ga in [ga for ga, ts in self.patches[sg]['ga'].items() if time_now > (ts + PATCH_EXPIRY_TIME)]:
+                    del self.patches[sg]['ga'][ga]
                     updated += 1
                     if self.debug >= 5:
                         sys.stderr.write("%s [%s] expire_patches: tgid(%d) no longer patched to sg(%d)\n" % (log_ts.get(), self.sysname, ga, sg))
@@ -2045,7 +2039,7 @@ class p25_system(object):
     def dump_patches(self):
         sys.stderr.write("%s [%s] Active patches: {\n" % (log_ts.get(), self.sysname))
         for sgid in sorted(self.patches.keys()):
-            sys.stderr.write('%d\t%s\t"%s"\n' % (sgid, log_ts.get(self.patches[sgid]['ts']), self.patches[sgid]['ga']));
+            sys.stderr.write('%d\t%s\t"%s"\n' % (sgid, log_ts.get(self.patches[sgid]['ts']), set(self.patches[sgid]['ga'])));
         sys.stderr.write("}\n") 
 
     def dump_rids(self):
