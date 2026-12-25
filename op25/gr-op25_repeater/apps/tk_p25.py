@@ -79,8 +79,7 @@ def add_default_tgid(tgs, tgid):
         tgs[tgid]['tag'] = ""
         tgs[tgid]['srcaddr'] = 0
         tgs[tgid]['time'] = 0
-        tgs[tgid]['frequency'] = None
-        tgs[tgid]['tdma_slot'] = None
+        tgs[tgid]['rfss_site_info'] = {}
         tgs[tgid]['encrypted'] = 0
         tgs[tgid]['svcopts'] = 0x04
         tgs[tgid]['algid'] = -1
@@ -556,7 +555,7 @@ class p25_system(object):
             site_list = self.talkgroups[tgid]['sites']
             site_listing = []
             for site in site_list:
-                site_listing.append(("%d/%d" % (site.rfss_rfid, site.rfss_stid)))
+                site_listing.append(site.get_rfss_key())
             receiver_list = []
             for rcvr in self.rx_ctl.receivers.values():
                 if rcvr['rx_rcvr'].site not in site_list or (rcvr['rx_rcvr'].current_tgid is not None and rcvr['rx_rcvr'].current_tgid != tgid):
@@ -776,7 +775,7 @@ class p25_stream(object):
 
     def find_talkgroup(self, start_time, tgid=None, hold=False):
         if self.system is None or self.system.talkgroups is None:
-            return None, None, None, None
+            return None, None
 
         tgt_tgid = None
         self.skiplist_update(start_time)
@@ -807,16 +806,21 @@ class p25_stream(object):
                     tgt_tgid = active_tgid
                    
             if tgt_tgid is not None and self.system.talkgroups[tgt_tgid]['time'] >= start_time:
-                return self.system.talkgroups[tgt_tgid]['frequency'], tgt_tgid, self.system.talkgroups[tgt_tgid]['tdma_slot'], self.system.talkgroups[tgt_tgid]['srcaddr']
-        return None, None, None, None
+                return tgt_tgid, self.system.talkgroups[tgt_tgid]['srcaddr']
+        return None, None
 
     def scan_for_talkgroups(self, curr_time):
         self.check_expired_hold(curr_time)
         hold_active = True if self.hold_tgid is not None and self.hold_mode is True else False  # manual holds are not pre-emptable
         tgid_target = self.hold_tgid if self.hold_tgid is not None else self.current_tgid       # auto hold vs call in progress
-        freq, tgid, slot, src = self.find_talkgroup(curr_time, tgid=tgid_target, hold=hold_active)
+        freq, slot = None, None
+        tgid, src = self.find_talkgroup(curr_time, tgid=tgid_target, hold=hold_active)
 
-        # Check active calls for receiver changes based on site priority
+        # No call
+        if tgid is None:
+            return
+
+        # Check active call for receiver change based on site priority
         if self.current_tgid is not None and self.current_tgid == tgid:
             preferred_receiver = self.system.find_receiver(tgid, self.receiver)
             if self.receiver == preferred_receiver:                                             # receiver unchanged, nothing to do
@@ -826,16 +830,13 @@ class p25_stream(object):
             current_receiver.idle_rx()                                                          # idle old receiver
             self.receiver = preferred_receiver
             self.receiver.set_stream(self)                                                      # claim the audio stream
+            freq, slot = self.receiver.get_freq_slot(tgid)
             self.receiver.tune_voice(freq, tgid, slot, self.destination)                        # tune the new receiver
             if self.debug > 0:
                 sys.stderr.write("%s [S%d] recvr change:  tg(%d), rid(%d), freq(%f), slot(%s), prio(%d), rcvr(%d)\n" % (log_ts.get(), self.id, tgid, self.system.talkgroups[tgid]['srcaddr'], (freq/1e6), get_slot(slot), self.system.talkgroups[tgid]['prio'], preferred_receiver.msgq_id))
             return
 
-        # No calls
-        if tgid is None or freq is None:
-            return
-
-        # Set up for new call, either from idle or after preempting an existing call
+        # Set up new call, either from idle or after preempting an existing call
         if self.current_tgid is None:
             self.receiver = self.system.find_receiver(tgid)
             if self.receiver is None:   # no receivers available
@@ -843,6 +844,7 @@ class p25_stream(object):
                     sys.stderr.write("%s [S%d] voice update:  no receivers available for tg(%d)\n" % (log_ts.get(), self.id, tgid))
                 return
             self.receiver.set_stream(self)
+            freq, slot = self.receiver.get_freq_slot(tgid)
             self.receiver.tune_voice(freq, tgid, slot, self.destination)
             self.current_tgid = tgid
             self.receiver.log_call(freq, slot, self.system.talkgroups[tgid]['prio'], tgid, self.system.talkgroups[tgid]['srcaddr'])
@@ -857,6 +859,7 @@ class p25_stream(object):
                     sys.stderr.write("%s [S%d] voice preempt: no receivers available for tg(%d)\n" % (log_ts.get(), self.id, tgid))
                 return
             self.receiver.set_stream(self)
+            freq, slot = self.receiver.get_freq_slot(tgid)
             self.receiver.tune_voice(freq, tgid, slot, self.destination)
             self.current_tgid = tgid
             self.receiver.log_call(freq, slot, self.system.talkgroups[tgid]['prio'], tgid, self.system.talkgroups[tgid]['srcaddr'])
@@ -873,17 +876,13 @@ class p25_stream(object):
             if self.current_tgid not in self.system.talkgroups: # This shouldn't be possible, but check anyway
                 add_default_tgid(self.system.talkgroups, tgid)  # to prevent a traceback
 
-            tuned_frequency = self.system.talkgroups[self.current_tgid]['frequency']
-            current_slot    = self.system.talkgroups[self.current_tgid]['tdma_slot']
-            
             self.system.talkgroups[self.current_tgid]['sites'] = []
             self.system.talkgroups[self.current_tgid]['receiver'] = None
-            self.system.talkgroups[self.current_tgid]['frequency'] = None
-            self.system.talkgroups[self.current_tgid]['tdma_slot'] = None
+            self.system.talkgroups[self.current_tgid]['rfss_site_info'] = {} #FIXME what happens when only one site stops carrying traffic for a specific tgid?
             self.system.talkgroups[self.current_tgid]['srcaddr'] = 0
             self.system.talkgroups[self.current_tgid]['svcopts'] = 0x4
         if self.debug > 1:
-            sys.stderr.write("%s [S%d] releasing:  tg(%d), freq(%f), slot(%s), reason(%s)\n" % (log_ts.get(), self.id, self.current_tgid, (tuned_frequency/1e6), get_slot(current_slot), reason))
+            sys.stderr.write("%s [S%d] releasing:  tg(%d), reason(%s)\n" % (log_ts.get(), self.id, self.current_tgid, reason))
         if self.hold_mode is False:
             # Commanded tgid hold inactive
             if auto_hold:
@@ -969,7 +968,7 @@ class p25_stream(object):
                 _siteslist = []
                 if _tgid is not None:
                     for site in self.system.talkgroups[_tgid]['sites']:
-                        _siteslist.append(("%d/%d" % (site.rfss_rfid, site.rfss_stid)))
+                        _siteslist.append(site.get_rfss_key())
                 stream_status['name'] = self.name
                 stream_status['destination'] = self.destination
                 stream_status['system'] = self.system_name
@@ -1120,6 +1119,9 @@ class p25_site(object):
         if self.talkgroups is None:
             return
         self.rx_ctl.log_call(self.ns_syid, rcvr, freq, slot, prio, tgid, self.talkgroups[tgid]['tag'], rid, self.get_rid_tag(rid))
+
+    def get_rfss_key(self):
+        return ("%d/%d" % (self.rfss_rfid, self.rfss_stid)) #do we need to validate self.ns_valid?
 
     def get_talkgroups(self):
         return self.talkgroups
@@ -2365,6 +2367,7 @@ class p25_site(object):
         if self.talkgroups is None:
             return
         ui_log_update = False
+        rfss_key = self.get_rfss_key()
         with self.talkgroups_mutex:
             if self.debug >= 5:
                 if svcopts is None:
@@ -2383,8 +2386,11 @@ class p25_site(object):
             ts = time.time()
             self.talkgroups[tgid]['time'] = ts
             self.talkgroups[tgid]['counter'] += 1
-            self.talkgroups[tgid]['frequency'] = frequency
-            self.talkgroups[tgid]['tdma_slot'] = tdma_slot
+            if rfss_key not in self.talkgroups[tgid]['rfss_site_info']:
+                self.talkgroups[tgid]['rfss_site_info'][rfss_key] = {}
+            self.talkgroups[tgid]['rfss_site_info'][rfss_key]['frequency'] = frequency
+            self.talkgroups[tgid]['rfss_site_info'][rfss_key]['tdma_slot'] = tdma_slot
+
             if svcopts is not None:
                 self.talkgroups[tgid]['svcopts'] = svcopts
             if srcaddr is not None:
@@ -2400,14 +2406,14 @@ class p25_site(object):
                 if self.debug > 10:
                     site_list = []
                     for site in self.talkgroups[tgid]['sites']:
-                        site_list.append(site.rfss_stid)
+                        site_list.append(site.get_rfss_key())
                     sys.stderr.write('%s [%s] tgids append site: tg=%d, sites=%s\n' % (log_ts.get(), self.sysname, tgid, site_list))
 
         if ui_log_update:   # log update to UI outside of the mutex protection
             self.rx_ctl.log_call(self.ns_syid,
                                  self.talkgroups[tgid]['receiver'].msgq_id,
-                                 self.talkgroups[tgid]['frequency'],
-                                 self.talkgroups[tgid]['tdma_slot'],
+                                 self.talkgroups[tgid]['rfss_site_info'][rfss_key]['frequency'],
+                                 self.talkgroups[tgid]['rfss_site_info'][rfss_key]['tdma_slot'],
                                  self.talkgroups[tgid]['prio'],
                                  tgid,
                                  self.talkgroups[tgid]['tag'],
@@ -2441,8 +2447,8 @@ class p25_site(object):
         if ui_log_update:   # log update to UI outside of the mutex protection
             self.rx_ctl.log_call(self.ns_syid,
                                  self.talkgroups[tgid]['receiver'].msgq_id,
-                                 self.talkgroups[tgid]['frequency'],
-                                 self.talkgroups[tgid]['tdma_slot'],
+                                 self.talkgroups[tgid]['rfss_site_info'][self.get_rfss_key()]['frequency'],
+                                 self.talkgroups[tgid]['rfss_site_info'][self.get_rfss_key()]['tdma_slot'],
                                  self.talkgroups[tgid]['prio'],
                                  tgid,
                                  self.talkgroups[tgid]['tag'],
@@ -2470,7 +2476,7 @@ class p25_site(object):
         for tgid in tg_expire_list:
             if self.talkgroups[tgid]['receiver'] is not None:   # re-validate receiver still assigned to this tgid and was not released by a different thread
                 if self.debug > 1:
-                    sys.stderr.write("%s [%s] expiring tg(%d), freq(%f), slot(%s)\n" % (log_ts.get(), self.sysname, tgid, (self.talkgroups[tgid]['frequency']/1e6), get_slot(self.talkgroups[tgid]['tdma_slot'])))
+                    sys.stderr.write("%s [%s] expiring tg(%d), freq(%f), slot(%s)\n" % (log_ts.get(), self.sysname, tgid, (self.talkgroups[tgid]['rfss_site_info'][self.get_rfss_key()]['frequency']/1e6), get_slot(self.talkgroups[tgid]['rfss_site_info'][self.get_rfss_key()]['tdma_slot'])))
                 self.talkgroups[tgid]['receiver'].expire_talkgroup(reason="expiry")
 
     def add_patch(self, sg, ga_list):
@@ -3004,6 +3010,14 @@ class p25_receiver(object):
             self.current_nac = nac
             # Leave the receiver open (nac=0)
             #self.fa_ctrl({'tuner': self.msgq_id, 'cmd': 'set_nac', 'nac': nac})
+
+    def get_freq_slot(self, tgid):
+        if tgid is None or self.site is None or self.talkgroups is None or tgid not in self.talkgroups:
+            return None, None
+        rfss_key = self.site.get_rfss_key()
+        if rfss_key not in self.talkgroups[tgid]['rfss_site_info']:
+            return None, None
+        return self.talkgroups[tgid]['rfss_site_info'][rfss_key]['frequency'], self.talkgroups[tgid]['rfss_site_info'][rfss_key]['tdma_slot']
 
     def idle_rx(self):
         if not (self.tuner_idle or self.site.has_cc(self.msgq_id)): # don't idle a control channel or an already idle receiver
