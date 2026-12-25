@@ -260,7 +260,7 @@ ssize_t op25_audio::do_send(const void * buf, size_t len, int port, bool is_ctrl
         } else if (d_file_enabled && !is_ctrl) {
             size_t amt_written = 0;
             for (;;) {
-                rc = write(d_write_sock, amt_written + (char*)buf, len - amt_written);
+                rc = write(d_write_sock, amt_written + (const char*)buf, len - amt_written);
                 if (rc < 0) {
                     fprintf(stderr, "%s op25_audio::write(length %lu): error(%d): %s\n", logts.get(), len, errno, strerror(errno));
                     rc = 0;
