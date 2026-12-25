@@ -2410,10 +2410,12 @@ class p25_site(object):
                     sys.stderr.write('%s [%s] tgids append site: tg=%d, sites=%s\n' % (log_ts.get(), self.sysname, tgid, site_list))
 
         if ui_log_update:   # log update to UI outside of the mutex protection
+            freq = self.talkgroups[tgid]['rfss_site_info'][rfss_key]['frequency'] if rfss_key in self.talkgroups[tgid]['rfss_site_info'] else None
+            slot = self.talkgroups[tgid]['rfss_site_info'][rfss_key]['tdma_slot'] if rfss_key in self.talkgroups[tgid]['rfss_site_info'] else None
             self.rx_ctl.log_call(self.ns_syid,
                                  self.talkgroups[tgid]['receiver'].msgq_id,
-                                 self.talkgroups[tgid]['rfss_site_info'][rfss_key]['frequency'],
-                                 self.talkgroups[tgid]['rfss_site_info'][rfss_key]['tdma_slot'],
+                                 freq,
+                                 slot,
                                  self.talkgroups[tgid]['prio'],
                                  tgid,
                                  self.talkgroups[tgid]['tag'],
@@ -2445,10 +2447,13 @@ class p25_site(object):
             self.sourceid_history.record(srcaddr, tgid, curr_time)
 
         if ui_log_update:   # log update to UI outside of the mutex protection
+            rfss_key = self.get_rfss_key()
+            freq = self.talkgroups[tgid]['rfss_site_info'][rfss_key]['frequency'] if rfss_key in self.talkgroups[tgid]['rfss_site_info'] else None
+            slot = self.talkgroups[tgid]['rfss_site_info'][rfss_key]['tdma_slot'] if rfss_key in self.talkgroups[tgid]['rfss_site_info'] else None
             self.rx_ctl.log_call(self.ns_syid,
                                  self.talkgroups[tgid]['receiver'].msgq_id,
-                                 self.talkgroups[tgid]['rfss_site_info'][self.get_rfss_key()]['frequency'],
-                                 self.talkgroups[tgid]['rfss_site_info'][self.get_rfss_key()]['tdma_slot'],
+                                 freq,
+                                 slot,
                                  self.talkgroups[tgid]['prio'],
                                  tgid,
                                  self.talkgroups[tgid]['tag'],
